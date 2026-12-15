@@ -1,0 +1,49 @@
+name: Sync Trader Trades (Staging)
+
+# Once a day: reads the watched traders' Solana trades from Helius and saves them to the staging database
+# (replaces the trader-pool webhook that flooded Supabase in Dec 2026). No Supabase edge function runs.
+# Hard limits live in scripts/sync-trader-trades.mjs: 500 wallets, 10-30 Helius credits per wallet,
+# 7,500 credits a day, 10,000 saved trades a run.
+# Secrets: STAGING_HELIUS_API_KEY (new), STAGING_SUPABASE_URL, STAGING_SUPABASE_SERVICE_ROLE_KEY, WEB_APP_DEPLOY_KEY.
+# The daily schedule is off until the first manual run checks out: uncomment it then.
+
+on:
+  # schedule:
+  #   - cron: '30 2 * * *' # 02:30 UTC = 10:30 Malaysia
+  workflow_dispatch:
+
+# This workflow never uses this repo's own GITHUB_TOKEN.
+permissions: {}
+
+# Never two runs at once (the daily credit cap also stops a second run on the same day).
+concurrency:
+  group: sync-trader-trades-staging
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout scripts (private repo, staging branch)
+        uses: actions/checkout@v4
+        with:
+          repository: SentysisLab/Sentysis-Web-App
+          ref: staging
+          ssh-key: ${{ secrets.WEB_APP_DEPLOY_KEY }}
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Sync trades
+        working-directory: scripts
+        env:
+          HELIUS_API_KEY: ${{ secrets.STAGING_HELIUS_API_KEY }}
+          SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
+        run: node sync-trader-trades.mjs
