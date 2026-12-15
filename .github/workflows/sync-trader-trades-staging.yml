@@ -11,6 +11,11 @@ on:
   # schedule:
   #   - cron: '30 2 * * *' # 02:30 UTC = 10:30 Malaysia
   workflow_dispatch:
+    inputs:
+      test:
+        description: 'Test only: 10 traders, saves nothing'
+        type: boolean
+        default: true
 
 # This workflow never uses this repo's own GITHUB_TOKEN.
 permissions: {}
@@ -46,4 +51,4 @@ jobs:
           HELIUS_API_KEY: ${{ secrets.STAGING_HELIUS_API_KEY }}
           SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
-        run: node sync-trader-trades.mjs
+        run: node sync-trader-trades.mjs ${{ inputs.test && '--test' || '' }}
